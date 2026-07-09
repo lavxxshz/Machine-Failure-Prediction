@@ -2,12 +2,59 @@ import streamlit as st
 import pandas as pd
 import pickle
 from pathlib import Path
+from sklearn.ensemble import RandomForestClassifier
 
 
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "machine_failure_model.pkl"
+DATA_PATH = Path(__file__).resolve().parent / "data" / "ai4i2020.csv"
 
-with MODEL_PATH.open("rb") as file:
-    model = pickle.load(file)
+
+@st.cache_resource(show_spinner=False)
+def load_model():
+    if MODEL_PATH.exists():
+        try:
+            with MODEL_PATH.open("rb") as file:
+                return pickle.load(file)
+        except Exception:
+            st.warning("Saved model could not be loaded. Training a fresh model...")
+
+    df = pd.read_csv(DATA_PATH)
+    feature_columns = [
+        "Type",
+        "Air temperature [K]",
+        "Process temperature [K]",
+        "Rotational speed [rpm]",
+        "Torque [Nm]",
+        "Tool wear [min]",
+    ]
+    target_column = "Machine failure"
+
+    model_df = df[feature_columns + [target_column]].copy()
+    type_mapping = {"L": 0, "M": 1, "H": 2}
+    model_df["Type"] = model_df["Type"].map(type_mapping)
+
+    model_df = model_df.rename(columns={
+        "Air temperature [K]": "Air_Temperature",
+        "Process temperature [K]": "Process_Temperature",
+        "Rotational speed [rpm]": "Rotational_Speed",
+        "Torque [Nm]": "Torque",
+        "Tool wear [min]": "Tool_Wear",
+    })
+
+    X = model_df.drop(columns=[target_column])
+    y = model_df[target_column]
+
+    model = RandomForestClassifier(n_estimators=200, random_state=42)
+    model.fit(X, y)
+
+    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with MODEL_PATH.open("wb") as file:
+        pickle.dump(model, file)
+
+    return model
+
+
+model = load_model()
 
 
 st.set_page_config(
