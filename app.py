@@ -2,7 +2,11 @@ import streamlit as st
 import pandas as pd
 import pickle
 from pathlib import Path
-from sklearn.ensemble import RandomForestClassifier
+
+try:
+    from sklearn.ensemble import RandomForestClassifier
+except ModuleNotFoundError:
+    RandomForestClassifier = None
 
 
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "machine_failure_model.pkl"
@@ -11,6 +15,10 @@ DATA_PATH = Path(__file__).resolve().parent / "data" / "ai4i2020.csv"
 
 @st.cache_resource(show_spinner=False)
 def load_model():
+    if RandomForestClassifier is None:
+        st.error("scikit-learn is not installed in the deployment environment. Please install it before running the app.")
+        st.stop()
+
     if MODEL_PATH.exists():
         try:
             with MODEL_PATH.open("rb") as file:
